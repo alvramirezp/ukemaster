@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UkeMaster - ¡Aprende Ukelele jugando!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: linear-gradient(135deg, #fdfcfb 0%, #e2d1c3 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .font-fredoka { font-family: 'Fredoka One', cursive; }
+        
+        .chord-card {
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+        }
+        .chord-card:hover {
+            transform: translateY(-5px) scale(1.05);
+        }
+        .chord-card.active {
+            border-color: #fbbf24;
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.5);
+        }
+
+        .game-button {
+            transition: transform 0.1s;
+        }
+        .game-button:active {
+            transform: scale(0.9);
+        }
+
+        .level-badge {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 999px;
+            text-transform: uppercase;
+        }
+
+        @keyframes pulse-highlight {
+            0% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.1); filter: brightness(1.5); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+        .playing-sequence {
+            animation: pulse-highlight 0.6s ease-in-out;
+        }
+
+        #game-over-screen {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(5px);
+        }
+        
+        #feedback-msg {
+            transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+            transform: translate(-50%, 20px);
+        }
+        #feedback-msg.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="app" class="max-w-4xl mx-auto">
+        <!-- Cabecera -->
+        <header class="text-center mb-8">
+            <h1 class="text-5xl md:text-6xl font-fredoka text-orange-600 drop-shadow-md mb-2">UkeMaster 🎸</h1>
+            <p class="text-gray-600 text-lg">¡Aprende tus primeros acordes de forma divertida!</p>
+        </header>
+
+        <!-- Navegación -->
+        <nav class="flex justify-center space-x-4 mb-8">
+            <button onclick="switchTab('learn')" id="btn-learn" class="px-6 py-3 bg-orange-500 text-white rounded-full font-bold shadow-lg hover:bg-orange-600 transition">Modo Aprender</button>
+            <button onclick="switchTab('play')" id="btn-play" class="px-6 py-3 bg-blue-500 text-white rounded-full font-bold shadow-lg hover:bg-blue-600 transition">Modo Desafío</button>
+        </nav>
+
+        <!-- Sección Aprender -->
+        <section id="section-learn" class="space-y-8">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <!-- Filtros de Niveles -->
+                <div class="md:col-span-3">
+                    <div class="flex flex-wrap gap-2 justify-center mb-2">
+                        <button onclick="filterLevel('todos')" class="bg-gray-200 px-4 py-2 rounded-lg font-bold hover:bg-gray-300">Todos</button>
+                        <button onclick="filterLevel('básico')" class="bg-green-200 text-green-800 px-4 py-2 rounded-lg font-bold hover:bg-green-300">Básico</button>
+                        <button onclick="filterLevel('avanzado')" class="bg-blue-200 text-blue-800 px-4 py-2 rounded-lg font-bold hover:bg-blue-300">Avanzado</button>
+                        <button onclick="filterLevel('con7')" class="bg-purple-200 text-purple-800 px-4 py-2 rounded-lg font-bold hover:bg-purple-300">Con 7</button>
+                    </div>
+                </div>
+                
+                <!-- Cuadrícula de Acordes (2 columnas fijas para simetría) -->
+                <div id="chord-grid" class="md:col-span-2 grid grid-cols-2 gap-4">
+                    <!-- Dinámico -->
+                </div>
+
+                <!-- Panel de Vista Previa -->
+                <div class="bg-white p-6 rounded-3xl shadow-xl border-4 border-orange-100 flex flex-col items-center justify-center min-h-[450px] sticky top-8">
+                    <h2 id="preview-name" class="text-3xl font-fredoka text-gray-800 mb-4 text-center">¡Elige un acorde!</h2>
+                    <div id="preview-svg-container" class="w-full max-w-[200px]">
+                        <svg viewBox="0 0 100 120" class="w-full opacity-20">
+                            <rect x="20" y="10" width="60" height="100" fill="none" stroke="#ccc" stroke-width="2"/>
+                            <line x1="20" y1="35" x2="80" y2="35" stroke="#ccc" />
+                            <line x1="20" y1="60" x2="80" y2="60" stroke="#ccc" />
+                            <line x1="20" y1="85" x2="80" y2="85" stroke="#ccc" />
+                        </svg>
+                    </div>
+                    <button id="btn-strum" onclick="playCurrentChord()" class="mt-8 bg-yellow-400 hover:bg-yellow-500 p-5 rounded-full shadow-lg hidden transform hover:scale-110 transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sección Desafío (Uke-Simón) -->
+        <section id="section-play" class="hidden relative">
+            <div class="bg-white p-8 rounded-3xl shadow-2xl text-center max-w-2xl mx-auto overflow-hidden">
+                <div id="game-lobby">
+                    <h2 class="text-4xl font-fredoka text-blue-600 mb-4">Uke-Simón 🧠</h2>
+                    <p class="text-gray-600 mb-8">Escucha la secuencia de acordes y repítela. ¡Entrena tu oído y tu memoria!</p>
+                    <button onclick="startGame()" class="bg-blue-500 hover:bg-blue-600 text-white text-2xl font-bold px-12 py-4 rounded-full shadow-xl transition transform hover:scale-110">¡EMPEZAR!</button>
+                </div>
+
+                <div id="game-board" class="hidden">
+                    <div class="flex justify-between items-center mb-6">
+                        <div class="text-left text-xl font-bold text-blue-600">Puntos: <span id="game-score">0</span></div>
+                        <div id="game-status" class="text-orange-500 font-bold">¡Atento!</div>
+                    </div>
+                    <div id="game-chords" class="grid grid-cols-2 gap-4">
+                        <!-- Dinámico -->
+                    </div>
+                </div>
+
+                <!-- Pantalla Final -->
+                <div id="game-over-screen" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 z-10">
+                    <h3 class="text-5xl font-fredoka text-red-500 mb-4">¡FIN DEL JUEGO!</h3>
+                    <p class="text-2xl text-gray-700 mb-2">Tu puntuación final es:</p>
+                    <div id="final-score" class="text-6xl font-fredoka text-blue-600 mb-8">0</div>
+                    <button onclick="resetGameUI()" class="bg-orange-500 hover:bg-orange-600 text-white text-xl font-bold px-10 py-4 rounded-full shadow-lg transition transform hover:scale-105">VOLVER A INTENTARLO</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Feedback Flotante -->
+    <div id="feedback-msg" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 text-white px-8 py-3 rounded-full font-bold shadow-2xl opacity-0 pointer-events-none z-50"></div>
+
+    <script>
+        /**
+         * FRECUENCIAS NOTAS UKELELE (G4-C4-E4-A4)
+         * El orden de las notas en el array 'notes' es [4ª cuerda (G), 3ª cuerda (C), 2ª cuerda (E), 1ª cuerda (A)]
+         */
+        const chords = [
+            // BÁSICOS
+            { id: 'C', name: 'Do Mayor (C)', category: 'básico', dots: [{s: 1, f: 3}], frets: 4, notes: [392.00, 261.63, 329.63, 523.25] },
+            { id: 'F', name: 'Fa Mayor (F)', category: 'básico', dots: [{s: 2, f: 1}, {s: 4, f: 2}], frets: 4, notes: [440.00, 261.63, 349.23, 440.00] },
+            { id: 'G', name: 'Sol Mayor (G)', category: 'básico', dots: [{s: 1, f: 2}, {s: 2, f: 3}, {s: 3, f: 2}], frets: 4, notes: [392.00, 293.66, 392.00, 493.88] },
+            { id: 'Am', name: 'La menor (Am)', category: 'básico', dots: [{s: 4, f: 2}], frets: 4, notes: [440.00, 261.63, 329.63, 440.00] },
+            
+            // AVANZADO
+            { id: 'D', name: 'Re Mayor (D)', category: 'avanzado', dots: [{s: 2, f: 2}, {s: 3, f: 2}, {s: 4, f: 2}], frets: 4, notes: [440.00, 293.66, 369.99, 440.00] },
+            { id: 'A', name: 'La Mayor (A)', category: 'avanzado', dots: [{s: 3, f: 1}, {s: 4, f: 2}], frets: 4, notes: [440.00, 277.18, 329.63, 440.00] },
+            { id: 'Gm', name: 'Sol menor (Gm)', category: 'avanzado', dots: [{s: 1, f: 1}, {s: 2, f: 3}, {s: 3, f: 2}], frets: 4, notes: [392.00, 293.66, 392.00, 466.16] },
+            { id: 'Dm', name: 'Re menor (Dm)', category: 'avanzado', dots: [{s: 2, f: 1}, {s: 3, f: 2}, {s: 4, f: 2}], frets: 4, notes: [440.00, 293.66, 349.23, 440.00] },
+
+            // CON 7
+            { id: 'D7', name: 'Re 7 (D7)', category: 'con7', dots: [{s: 2, f: 2}, {s: 4, f: 2}], frets: 4, notes: [440.00, 261.63, 369.99, 440.00] },
+            { id: 'A7', name: 'La 7 (A7)', category: 'con7', dots: [{s: 3, f: 1}], frets: 4, notes: [392.00, 277.18, 329.63, 440.00] },
+            { id: 'E7', name: 'Mi 7 (E7)', category: 'con7', dots: [{s: 4, f: 1}, {s: 3, f: 2}, {s: 1, f: 2}], frets: 4, notes: [415.30, 293.66, 329.63, 493.88] },
+            { id: 'G7', name: 'Sol 7 (G7)', category: 'con7', dots: [{s: 2, f: 1}, {s: 1, f: 2}, {s: 3, f: 2}], frets: 4, notes: [392.00, 293.66, 349.23, 493.88] }
+        ];
+
+        let currentSelectedChord = null;
+        let audioCtx = null;
+        let feedbackTimeout = null;
+
+        function switchTab(tab) {
+            document.getElementById('section-learn').classList.add('hidden');
+            document.getElementById('section-play').classList.add('hidden');
+            document.getElementById(`section-${tab}`).classList.remove('hidden');
+            
+            document.getElementById('btn-learn').classList.toggle('bg-orange-600', tab === 'learn');
+            document.getElementById('btn-learn').classList.toggle('bg-orange-400', tab !== 'learn');
+            document.getElementById('btn-play').classList.toggle('bg-blue-600', tab === 'play');
+            document.getElementById('btn-play').classList.toggle('bg-blue-400', tab !== 'play');
+            
+            clearFeedback();
+            if (tab === 'play') resetGameUI();
+        }
+
+        function createChordSVG(chord) {
+            const strings = 4;
+            const frets = chord.frets || 4;
+            const width = 80;
+            const height = 100;
+            const xMargin = 10;
+            const yMargin = 10;
+            
+            let svg = `<svg viewBox="0 0 100 120" xmlns="http://www.w3.org/2000/svg">`;
+            svg += `<rect x="${xMargin}" y="${yMargin}" width="${width}" height="4" fill="#333" />`;
+            for (let i = 0; i <= frets; i++) {
+                const y = yMargin + (i * (height / frets));
+                svg += `<line x1="${xMargin}" y1="${y}" x2="${xMargin + width}" y2="${y}" stroke="#888" stroke-width="1" />`;
+            }
+            for (let i = 0; i < strings; i++) {
+                const x = xMargin + (i * (width / (strings - 1)));
+                svg += `<line x1="${x}" y1="${yMargin}" x2="${x}" y2="${yMargin + height}" stroke="#444" stroke-width="1.5" />`;
+            }
+            chord.dots.forEach(dot => {
+                const x = xMargin + ((strings - dot.s) * (width / (strings - 1)));
+                const y = yMargin + (dot.f * (height / frets)) - (height / (frets * 2));
+                svg += `<circle cx="${x}" cy="${y}" r="6" fill="#f97316" stroke="white" stroke-width="2" />`;
+            });
+            svg += `</svg>`;
+            return svg;
+        }
+
+        function renderChordList(filter = 'todos') {
+            const grid = document.getElementById('chord-grid');
+            grid.innerHTML = '';
+            chords.filter(c => filter === 'todos' || c.category === filter).forEach(chord => {
+                const card = document.createElement('div');
+                card.className = 'chord-card bg-white p-4 rounded-2xl shadow-md flex flex-col items-center border-2 border-transparent';
+                
+                const badgeText = chord.category === 'con7' ? '7' : chord.category;
+                
+                card.innerHTML = `
+                    <div class="w-16 h-20 mb-2">${createChordSVG(chord)}</div>
+                    <span class="font-bold text-gray-700">${chord.id}</span>
+                    <span class="level-badge ${getCategoryColor(chord.category)}">${badgeText}</span>
+                `;
+                card.onclick = () => selectChord(chord, card);
+                grid.appendChild(card);
+            });
+        }
+
+        function getCategoryColor(category) {
+            if (category === 'básico') return 'bg-green-100 text-green-700';
+            if (category === 'avanzado') return 'bg-blue-100 text-blue-700';
+            if (category === 'con7') return 'bg-purple-100 text-purple-700';
+            return 'bg-gray-100 text-gray-700';
+        }
+
+        function filterLevel(level) {
+            renderChordList(level);
+        }
+
+        function selectChord(chord, element) {
+            document.querySelectorAll('.chord-card').forEach(el => el.classList.remove('active'));
+            element.classList.add('active');
+            currentSelectedChord = chord;
+            document.getElementById('preview-name').innerText = chord.name;
+            document.getElementById('preview-svg-container').innerHTML = createChordSVG(chord);
+            document.getElementById('preview-svg-container').classList.remove('opacity-20');
+            document.getElementById('btn-strum').classList.remove('hidden');
+            playCurrentChord();
+        }
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playCurrentChord() {
+            if (!currentSelectedChord) return;
+            strumChord(currentSelectedChord.notes);
+        }
+
+        function strumChord(notes) {
+            initAudio();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const now = audioCtx.currentTime;
+
+            notes.forEach((freq, i) => {
+                const time = now + (i * 0.04);
+                const osc = audioCtx.createOscillator();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, time);
+
+                const subOsc = audioCtx.createOscillator();
+                subOsc.type = 'sine';
+                subOsc.frequency.setValueAtTime(freq * 2.01, time); 
+
+                const gain = audioCtx.createGain();
+                const subGain = audioCtx.createGain();
+
+                gain.gain.setValueAtTime(0, time);
+                gain.gain.linearRampToValueAtTime(0.12, time + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 1.5);
+
+                subGain.gain.setValueAtTime(0, time);
+                subGain.gain.linearRampToValueAtTime(0.04, time + 0.01);
+                subGain.gain.exponentialRampToValueAtTime(0.001, time + 0.8);
+
+                osc.connect(gain);
+                subOsc.connect(subGain);
+                
+                gain.connect(audioCtx.destination);
+                subGain.connect(audioCtx.destination);
+
+                osc.start(time);
+                osc.stop(time + 1.6);
+                subOsc.start(time);
+                subOsc.stop(time + 1.6);
+            });
+        }
+
+        let gameSequence = [];
+        let playerSequence = [];
+        let score = 0;
+        let isPlayingSequence = false;
+        const gameChordsPool = chords.filter(c => c.category === 'básico');
+
+        function resetGameUI() {
+            gameSequence = [];
+            playerSequence = [];
+            score = 0;
+            document.getElementById('game-score').innerText = score;
+            document.getElementById('game-lobby').classList.remove('hidden');
+            document.getElementById('game-board').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.add('hidden');
+            clearFeedback();
+        }
+
+        function startGame() {
+            initAudio();
+            document.getElementById('game-lobby').classList.add('hidden');
+            document.getElementById('game-board').classList.remove('hidden');
+            document.getElementById('game-over-screen').classList.add('hidden');
+            const container = document.getElementById('game-chords');
+            container.innerHTML = '';
+            gameChordsPool.forEach(chord => {
+                const btn = document.createElement('button');
+                btn.id = `game-btn-${chord.id}`;
+                btn.className = 'game-button bg-white border-4 border-blue-200 p-4 rounded-2xl flex flex-col items-center shadow-lg';
+                btn.innerHTML = `
+                    <div class="w-12 h-16 pointer-events-none">${createChordSVG(chord)}</div>
+                    <span class="font-bold text-2xl mt-2">${chord.id}</span>
+                `;
+                btn.onclick = () => handlePlayerInput(chord);
+                container.appendChild(btn);
+            });
+            setTimeout(nextRound, 500);
+        }
+
+        function nextRound() {
+            playerSequence = [];
+            const randomChord = gameChordsPool[Math.floor(Math.random() * gameChordsPool.length)];
+            gameSequence.push(randomChord);
+            playSequence();
+        }
+
+        async function playSequence() {
+            isPlayingSequence = true;
+            document.getElementById('game-status').innerText = "¡Escucha!";
+            document.getElementById('game-status').className = "text-orange-500 font-bold animate-pulse";
+            for (let i = 0; i < gameSequence.length; i++) {
+                await new Promise(r => setTimeout(r, 800));
+                const chord = gameSequence[i];
+                highlightButton(chord.id);
+                strumChord(chord.notes);
+                await new Promise(r => setTimeout(r, 800));
+            }
+            isPlayingSequence = false;
+            document.getElementById('game-status').innerText = "¡Tu turno!";
+            document.getElementById('game-status').className = "text-green-500 font-bold";
+        }
+
+        function highlightButton(chordId) {
+            const btn = document.getElementById(`game-btn-${chordId}`);
+            if (btn) {
+                btn.classList.add('playing-sequence', 'bg-yellow-100', 'border-yellow-400');
+                setTimeout(() => {
+                    btn.classList.remove('playing-sequence', 'bg-yellow-100', 'border-yellow-400');
+                }, 500);
+            }
+        }
+
+        function handlePlayerInput(chord) {
+            if (isPlayingSequence) return;
+            strumChord(chord.notes);
+            playerSequence.push(chord);
+            const currentStep = playerSequence.length - 1;
+            if (playerSequence[currentStep].id !== gameSequence[currentStep].id) {
+                endGame();
+                return;
+            }
+            if (playerSequence.length === gameSequence.length) {
+                score += 10;
+                document.getElementById('game-score').innerText = score;
+                showFeedback("¡Excelente!", "bg-green-500");
+                isPlayingSequence = true;
+                setTimeout(nextRound, 1200);
+            }
+        }
+
+        function endGame() {
+            showFeedback("¡Error!", "bg-red-500", 1500);
+            document.getElementById('final-score').innerText = score;
+            document.getElementById('game-over-screen').classList.remove('hidden');
+        }
+
+        function showFeedback(text, bgColor, duration = 800) {
+            const el = document.getElementById('feedback-msg');
+            clearTimeout(feedbackTimeout);
+            el.innerText = text;
+            el.className = `fixed bottom-10 left-1/2 transform -translate-x-1/2 text-white px-8 py-3 rounded-full font-bold shadow-2xl z-50 transition-all ${bgColor}`;
+            el.classList.remove('opacity-0', 'show');
+            void el.offsetWidth; 
+            el.classList.add('show');
+            feedbackTimeout = setTimeout(() => {
+                el.classList.remove('show');
+                el.classList.add('opacity-0');
+            }, duration);
+        }
+
+        function clearFeedback() {
+            const el = document.getElementById('feedback-msg');
+            clearTimeout(feedbackTimeout);
+            el.classList.remove('show');
+            el.classList.add('opacity-0');
+        }
+
+        window.onload = () => {
+            renderChordList();
+        };
+    </script>
+</body>
+</html>
